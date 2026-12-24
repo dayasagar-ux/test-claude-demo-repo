@@ -2,36 +2,99 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Current state
+## 1. Overview
 
-A practice project for learning Claude Code. It is a git repository with one script, `hello_world.py`, and a small set of example API and UI tests. There is no build or lint setup.
+A practice project for building a reusable test automation environment:
 
-Run the script with `python hello_world.py`.
+- **Robot Framework** is the only test runner.
+- **Python Selenium WebDriver** drives the browser for UI tests against `saucedemo.com`.
+- **Python Requests** drives API tests against `jsonplaceholder.typicode.com`.
 
-## Test setup and commands
+Pytest and Playwright are not used. Do not add them. There is no build or lint setup.
 
-- Set up: `python -m venv .venv`, then `.venv\Scripts\python -m pip install -r requirements.txt`.
-- Run all tests: `.venv\Scripts\python -m robot --outputdir results tests`
-- Watch the browser: add `--variable HEADLESS:false`.
-- UI tests use the installed Chrome: `New Browser    chromium    channel=chrome`.
-  No Playwright browsers are downloaded.
-- When Claude runs tests, first run
-  `Remove-Item Env:PYTHONIOENCODING -ErrorAction SilentlyContinue`.
+## 2. Architecture
+
+Tests call keywords, keywords pass named locators to the libraries, and the libraries talk to the browser or API. Settings come from `.env`. A changed selector is edited in `resources/locators.py` only.
+
+Three folders, without sub-folders. Do not add one unless the project outgrows this.
+
+```
+tests/users.robot                API tests
+tests/login.robot                valid login, wrong password, locked-out user
+tests/cart.robot                 add a product to the cart
+tests/sorting.robot              sort products by price
+resources/common_keywords.robot  browser setup and teardown, page title check
+resources/login_keywords.robot   login steps and login checks
+resources/shop_keywords.robot    products and cart steps and checks
+resources/locators.py            every page locator
+resources/settings.py            Robot variable file for UI settings
+libraries/BrowserLibrary.py      Selenium keywords; the only file that imports Selenium
+libraries/api_client.py          Requests keywords
+libraries/env.py                 loads .env; require() fails clearly on a missing value
+```
+
+## 3. Setup
+
+```
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env
+```
+
+Then fill in `.env`:
+
+| Name | Meaning |
+|---|---|
+| `UI_BASE_URL` | Login page URL |
+| `UI_USERNAME` | Valid account |
+| `UI_LOCKED_USERNAME` | Locked-out account |
+| `UI_PASSWORD` | Password for both accounts |
+| `API_BASE_URL` | API root, without a trailing slash |
+| `HEADLESS` | `true` hides the browser; default is `false` |
+
+A variable already set in the shell wins over `.env`. The `UI_` prefix matters: Windows already defines `USERNAME`.
+
+## 4. Running tests
+
+```
+robot --outputdir results tests
+robot --outputdir results tests/login.robot
+robot --outputdir results --test "Valid User Can Log In" tests
+```
+
+Without `--outputdir`, reports are written to the current folder.
+
+The browser is visible by default. To hide it, use any one of:
+
+- `HEADLESS=true` in `.env`
+- `$env:HEADLESS = 'true'` in PowerShell
+- `robot --variable HEADLESS:true tests/`
+
+Claude may run tests headless. Set it for that run only and leave `.env` as it is.
+
+## 5. Browser behavior
+
+- `Open Browser Session` starts Chrome. Selenium Manager finds or downloads a matching ChromeDriver, and Chrome's password popups are switched off.
+- Selenium 4 has no `options.headless` property. Headless mode is the `--headless=new` argument.
+- `BrowserLibrary` has `ROBOT_LIBRARY_SCOPE = "GLOBAL"` and holds one WebDriver. Opening a second session raises an error.
+- Every action and read uses an explicit wait (`TIMEOUT` in `resources/settings.py`). Do not add `sleep`. A timeout fails with the locator and the current URL.
+- Each UI test gets a new browser and logs in itself, so any test can run alone. The teardown saves a screenshot on failure and quits Chrome even if the screenshot fails.
+
+## 6. Coding standards
+
+- Put assertions in `.robot` files, using Robot's `Should ...` keywords. Libraries only act and read.
+- Test files hold test cases only. Keywords go in `resources/`.
+- Locators are `id=<value>` or a CSS selector, and live only in `resources/locators.py`.
+- Add new Selenium actions to `BrowserLibrary.py`. Its public methods become keywords (`input_into` -> `Input Into`); names starting with `_` are hidden. The class name must match the file name.
+- API requests and URL handling belong in `libraries/api_client.py`.
+- Never write URLs or accounts in tests or code; add them to `.env` and `.env.example`.
+- Pass passwords as `Secret` values (see `resources/settings.py`). Keep the `selenium` logger at `INFO`, or `--loglevel DEBUG` writes typed passwords into `output.xml`.
+
+## Notes for Claude
+
+- Before running tests, run `Remove-Item Env:PYTHONIOENCODING -ErrorAction SilentlyContinue`.
   The value `utf-8:surrogateescape` in Claude's shell made Robot Framework crash.
-
-## Test layout
-
-- `tests\api\`: API tests against `jsonplaceholder.typicode.com`.
-- `tests\ui\`: browser tests against `saucedemo.com`.
-- `resources\api_client.py`: Requests code exposed as Robot keywords. API URLs
-  and request handling belong here, not in the `.robot` files.
-
-## Goal and planned stack
-
-Building a reusable Claude Code environment for software test automation:
-API testing with Python Requests and dashboard testing with Playwright
-(through the Robot Framework Browser library), run by Robot Framework.
-Pytest is not used.
 
 ## Working agreements
 

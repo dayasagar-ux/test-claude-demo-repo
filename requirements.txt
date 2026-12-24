@@ -1,3 +1,4 @@
-robotframework
-robotframework-browser[bb]
+robotframework>=7.4
+selenium
+python-dotenv
 requests

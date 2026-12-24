@@ -1,5 +1,5 @@
 *** Settings ***
-Library    ../../resources/api_client.py
+Library    ../libraries/api_client.py
 
 *** Test Cases ***
 All Users Are Listed

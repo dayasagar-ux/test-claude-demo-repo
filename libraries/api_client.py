@@ -3,9 +3,16 @@
 Robot Framework turns each function into a keyword: get_user -> Get User.
 """
 
+import sys
+from pathlib import Path
+
 import requests
 
-BASE_URL = "https://jsonplaceholder.typicode.com"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from env import require  # noqa: E402
+
+BASE_URL = require("API_BASE_URL")
 TIMEOUT = 10  # seconds; without it a request can wait forever
 
 
