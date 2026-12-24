@@ -11,8 +11,9 @@ Run the script with `python hello_world.py`.
 ## Goal and planned stack
 
 Building a reusable Claude Code environment for software test automation:
-API testing and dashboard testing with Python, Requests, Pytest and
-Robot Framework. None of this is set up yet.
+API testing with Python Requests and dashboard testing with Playwright
+(through the Robot Framework Browser library), run by Robot Framework.
+Pytest is not used. None of this is set up yet.
 
 ## Working agreements
 
