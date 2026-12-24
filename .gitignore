@@ -2,6 +2,7 @@
 __pycache__/
 *.pyc
 .venv/
+results/
 output.xml
 log.html
 report.html
