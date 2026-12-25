@@ -9,6 +9,7 @@ A practice project for building a reusable test automation environment:
 - **Robot Framework** is the only test runner.
 - **Python Selenium WebDriver** drives the browser for UI tests against `saucedemo.com`.
 - **Python Requests** drives API tests against `jsonplaceholder.typicode.com`.
+- A second target, `automationexercise.com`, has its own UI and API suites (`SELENIUM_SUITE.md`, `API_SUITE.md`).
 
 Pytest and Playwright are not used. Do not add them. There is no build or lint setup.
 
@@ -31,7 +32,19 @@ resources/settings.py            Robot variable file for UI settings
 libraries/BrowserLibrary.py      Selenium keywords; the only file that imports Selenium
 libraries/api_client.py          Requests keywords
 libraries/env.py                 loads .env; require() fails clearly on a missing value
+
+AutomationExercise
+tests/ae_api.robot                        API tests, TC_00 to TC_19
+tests/ae_ui.robot                         UI tests, TC_20 to TC_39
+resources/ae_account_keywords.robot       response checks and temporary accounts
+resources/ae_shop_keywords.robot          page steps and checks
+resources/ae_settings.py                  Robot variable file, including blocked URLs
+resources/ae_test_data.py                 made-up test data
+libraries/ae_api_client.py                Requests keywords
+SELENIUM_SUITE.md, API_SUITE.md           suite documentation
 ```
+
+New AutomationExercise files take an `ae_` prefix and new locators an `AE_` prefix. A repeated name in `locators.py` silently overwrites the earlier one.
 
 ## 3. Setup
 
@@ -51,6 +64,8 @@ Then fill in `.env`:
 | `UI_LOCKED_USERNAME` | Locked-out account |
 | `UI_PASSWORD` | Password for both accounts |
 | `API_BASE_URL` | API root, without a trailing slash |
+| `AE_BASE_URL` | AutomationExercise site address |
+| `AE_PASSWORD` | Password given to temporary accounts; any value |
 | `HEADLESS` | `true` hides the browser; default is `false` |
 
 A variable already set in the shell wins over `.env`. The `UI_` prefix matters: Windows already defines `USERNAME`.
@@ -61,7 +76,11 @@ A variable already set in the shell wins over `.env`. The `UI_` prefix matters: 
 robot --outputdir results tests
 robot --outputdir results tests/login.robot
 robot --outputdir results --test "Valid User Can Log In" tests
+robot --outputdir results --include smoke tests
+robot --outputdir results --include api tests
 ```
+
+The `ae`, `ui`, `api` and `smoke` tags are on AutomationExercise tests only. A full run includes them: it creates and deletes accounts, places a dummy order, and sends a real contact message and subscription to the public site.
 
 Without `--outputdir`, reports are written to the current folder.
 
@@ -79,7 +98,8 @@ Claude may run tests headless. Set it for that run only and leave `.env` as it i
 - Selenium 4 has no `options.headless` property. Headless mode is the `--headless=new` argument.
 - `BrowserLibrary` has `ROBOT_LIBRARY_SCOPE = "GLOBAL"` and holds one WebDriver. Opening a second session raises an error.
 - Every action and read uses an explicit wait (`TIMEOUT` in `resources/settings.py`). Do not add `sleep`. A timeout fails with the locator and the current URL.
-- Each UI test gets a new browser and logs in itself, so any test can run alone. The teardown saves a screenshot on failure and quits Chrome even if the screenshot fails.
+- AutomationExercise tests do not load ads or product pictures (`AE_BLOCKED_URLS`) and use `page_load=eager`, because the site serves pictures too slowly. They do not detect broken images.
+- Each UI test gets a new browser and does its own login where it needs one, so any test can run alone. The teardown saves a screenshot on failure and quits Chrome even if the screenshot fails.
 
 ## 6. Coding standards
 
@@ -87,7 +107,9 @@ Claude may run tests headless. Set it for that run only and leave `.env` as it i
 - Test files hold test cases only. Keywords go in `resources/`.
 - Locators are `id=<value>` or a CSS selector, and live only in `resources/locators.py`.
 - Add new Selenium actions to `BrowserLibrary.py`. Its public methods become keywords (`input_into` -> `Input Into`); names starting with `_` are hidden. The class name must match the file name.
-- API requests and URL handling belong in `libraries/api_client.py`.
+- API requests and URL handling belong in `libraries/api_client.py`, or `libraries/ae_api_client.py` for AutomationExercise.
+- AutomationExercise answers HTTP 200 even for errors: check `responseCode` with `API Result Should Be`.
+- A test that creates an account deletes it in its teardown (`Delete Temporary Account`).
 - Never write URLs or accounts in tests or code; add them to `.env` and `.env.example`.
 - Pass passwords as `Secret` values (see `resources/settings.py`). Keep the `selenium` logger at `INFO`, or `--loglevel DEBUG` writes typed passwords into `output.xml`.
 
