@@ -110,6 +110,18 @@ robot --outputdir results --variable HEADLESS:true tests/ae_ui.robot
 
 Tags: `ae`, `ui`, and `smoke` for the priority 1 tests.
 
+## Watching a run
+
+`AE_STEP_DELAY` is the pause in seconds, 2 by default. When it is above 0, each element in use is outlined in red and product pictures load. For a quicker run, set it to 1 (0 turns the pauses off):
+
+```
+robot --outputdir results --variable AE_STEP_DELAY:1 --variable HEADLESS:true tests/ae_ui.robot
+```
+
+## Test documentation and checks
+
+Each test in `tests/ae_ui.robot` documents its purpose, data, steps and expected result, shown in `log.html`. After code changes in Claude Code, `.claude/hooks/check_project.py` checks syntax, documentation and coding standards and runs the `sanity` tests.
+
 ## Reports and logs
 
 `results/report.html` is the summary, `results/log.html` shows every step and the failure screenshots, and `results/output.xml` is for tools. Passwords are passed as `Secret` values, which Robot does not print.

@@ -97,8 +97,9 @@ Claude may run tests headless. Set it for that run only and leave `.env` as it i
 - `Open Browser Session` starts Chrome. Selenium Manager finds or downloads a matching ChromeDriver, and Chrome's password popups are switched off.
 - Selenium 4 has no `options.headless` property. Headless mode is the `--headless=new` argument.
 - `BrowserLibrary` has `ROBOT_LIBRARY_SCOPE = "GLOBAL"` and holds one WebDriver. Opening a second session raises an error.
-- Every action and read uses an explicit wait (`TIMEOUT` in `resources/settings.py`). Do not add `sleep`. A timeout fails with the locator and the current URL.
-- AutomationExercise tests do not load ads or product pictures (`AE_BLOCKED_URLS`) and use `page_load=eager`, because the site serves pictures too slowly. They do not detect broken images.
+- Every action and read uses an explicit wait (`TIMEOUT` in `resources/settings.py`). Do not add `sleep`; the only exception is the viewing pause below. A timeout fails with the locator and the current URL.
+- AutomationExercise UI tests pause 2 seconds per step, outline the element in use and load product pictures, so a person can watch (`AE_STEP_DELAY`, default 2). Set `AE_STEP_DELAY` to 1 for a quicker run; the Stop hook uses 1.
+- AutomationExercise tests never load ads and use `page_load=eager`. With the delay at 0 they also skip product pictures (`AE_BLOCKED_URLS`), because the site serves them too slowly, so fast runs do not detect broken images.
 - Each UI test gets a new browser and does its own login where it needs one, so any test can run alone. The teardown saves a screenshot on failure and quits Chrome even if the screenshot fails.
 
 ## 6. Coding standards
@@ -113,13 +114,21 @@ Claude may run tests headless. Set it for that run only and leave `.env` as it i
 - Never write URLs or accounts in tests or code; add them to `.env` and `.env.example`.
 - Pass passwords as `Secret` values (see `resources/settings.py`). Keep the `selenium` logger at `INFO`, or `--loglevel DEBUG` writes typed passwords into `output.xml`.
 
+## Test documentation and checks
+
+- Every test case has a `[Documentation]` block. The required format is in `.claude/skills/project-standards/SKILL.md`.
+- `.claude/hooks/check_project.py` is a Stop hook (registered in `.claude/settings.json`). When code has changed, it checks syntax, test documentation and coding standards, then runs the `sanity` tests headless.
+- Run it by hand: `.venv\Scripts\python.exe .claude\hooks\check_project.py --force`
+
 ## Notes for Claude
 
-- Before running tests, run `Remove-Item Env:PYTHONIOENCODING -ErrorAction SilentlyContinue`.
+- Before running tests, clear the variable with `$env:PYTHONIOENCODING = $null` (PowerShell) or `unset PYTHONIOENCODING` (Bash).
   The value `utf-8:surrogateescape` in Claude's shell made Robot Framework crash.
 
 ## Working agreements
 
 - Explain each step before executing it.
 - Do not modify files without approval.
+- `git add`, `git commit` and `git push` are the user's job. Claude does not run them, directly or through a script such as `push_to_github.ps1`.
+- Claude does not delete files with `rm`, `del` or `Remove-Item`. `.claude/settings.local.json` denies these and the Git commands above.
 - Explain the architecture, not just the generated files.

@@ -6,7 +6,12 @@ Resource          ae_account_keywords.robot
 
 *** Keywords ***
 Open Store
-    Open Browser Session    headless=${HEADLESS}    timeout=${AE_TIMEOUT}    blocked_urls=${AE_BLOCKED_URLS}    page_load=eager
+    ${blocked}=    Set Variable    ${AE_BLOCKED_URLS}
+    IF    ${AE_STEP_DELAY} > 0
+        ${blocked}=    Evaluate    [url for url in $AE_BLOCKED_URLS if "get_product_picture" not in url]
+    END
+    Open Browser Session    headless=${HEADLESS}    timeout=${AE_TIMEOUT}    blocked_urls=${blocked}
+    ...    page_load=eager    step_delay=${AE_STEP_DELAY}
     Go To Url    ${AE_BASE_URL}
     Wait For Text    ${AE_HOME_HEADING}    Features Items
 
