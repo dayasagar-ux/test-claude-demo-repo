@@ -35,11 +35,22 @@ class BrowserLibrary:
 
     # Browser lifecycle
 
-    def open_browser_session(self, headless: bool = False, timeout: float = 10):
-        """Starts Chrome. Fails if a session is already open."""
+    def open_browser_session(
+        self,
+        headless: bool = False,
+        timeout: float = 10,
+        blocked_urls=(),
+        page_load: str = "normal",
+    ):
+        """Starts Chrome. Fails if a session is already open.
+
+        blocked_urls: URL patterns (* is a wildcard) that Chrome will not load.
+        page_load: "normal" waits for images too; "eager" only for the page itself.
+        """
         if self._driver is not None:
             raise RuntimeError("A browser session is already open. Close it first.")
         options = webdriver.ChromeOptions()
+        options.page_load_strategy = page_load
         if headless:
             options.add_argument("--headless=new")
         options.add_argument("--window-size=1366,900")
@@ -54,6 +65,11 @@ class BrowserLibrary:
         )
         self._timeout = timeout
         self._driver = webdriver.Chrome(options=options)
+        if blocked_urls:
+            self._driver.execute_cdp_cmd("Network.enable", {})
+            self._driver.execute_cdp_cmd(
+                "Network.setBlockedURLs", {"urls": list(blocked_urls)}
+            )
 
     def close_browser_session(self):
         """Quits Chrome. Does nothing if no session is open."""
@@ -91,6 +107,15 @@ class BrowserLibrary:
         element = self._wait(EC.element_to_be_clickable(self._by(locator)), locator)
         Select(element).select_by_value(value)
 
+    def upload_file(self, locator: str, path: str):
+        """Chooses a file in a file input."""
+        element = self._wait(EC.presence_of_element_located(self._by(locator)), locator)
+        element.send_keys(str(Path(path).resolve()))
+
+    def accept_alert(self):
+        """Waits for a browser dialog and presses OK."""
+        self._wait(EC.alert_is_present(), "browser dialog").accept()
+
     # Reading the page. Assertions stay in the .robot files.
 
     def read_text(self, locator: str) -> str:
@@ -105,6 +130,10 @@ class BrowserLibrary:
             return [e.text for e in driver.find_elements(*self._by(locator))]
 
         return self._wait(texts, locator)
+
+    def count_elements(self, locator: str) -> int:
+        """Counts matches now, without waiting. Wait for the page first."""
+        return len(self._current.find_elements(*self._by(locator)))
 
     def save_screenshot(self):
         """Saves a screenshot in the output folder and shows it in log.html."""
